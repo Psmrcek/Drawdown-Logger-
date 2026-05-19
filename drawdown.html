@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Drawdown Logger</title>
+<style>
+:root{
+  --bg:#F0F4F8;--surface:#fff;--border:#D1D9E0;--border-dk:#A8B4BE;
+  --text:#0F1923;--muted:#5E6E7A;
+  --accent:#0066CC;--accent-lt:#E6F0FA;
+  --teal:#0D6E6E;--teal-lt:#E0F5F5;
+  --green:#166534;--green-bg:#DCFCE7;
+  --amber:#92400E;--amber-bg:#FEF3C7;
+  --red:#DC2626;--red-bg:#FEE2E2;
+  --result:#7C3AED;--result-bg:#F5F3FF;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);padding-bottom:40px}
+
+.hdr{background:var(--teal);padding:14px 20px 12px;padding-top:calc(14px + env(safe-area-inset-top));position:sticky;top:0;z-index:100}
+.hdr-row{display:flex;justify-content:space-between;align-items:flex-start}
+.hdr-title{font-size:15px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#fff;font-variant-numeric:tabular-nums}
+.hdr-sub{font-size:10px;color:rgba(255,255,255,.5);margin-top:3px;letter-spacing:.03em}
+.btn-rst{background:transparent;color:rgba(255,255,255,.65);border:1px solid rgba(255,255,255,.25);border-radius:6px;font-size:12px;padding:6px 10px;cursor:pointer;font-family:inherit}
+
+.stats{background:#0A4040;padding:8px 20px;display:flex;gap:20px;flex-wrap:wrap}
+.stat{display:flex;align-items:center;gap:6px}
+.sval{font-size:17px;font-weight:700;color:#F0FFFE;font-variant-numeric:tabular-nums}
+.slbl{font-size:10px;color:#5EACAA;text-transform:uppercase;letter-spacing:.06em}
+.dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+
+/* EXPORT */
+.export-card{margin:14px 14px 0;background:var(--surface);border:1.5px solid var(--accent);border-radius:12px;overflow:hidden}
+.export-head{background:var(--accent);padding:9px 14px;display:flex;align-items:center;gap:7px}
+.export-head span{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#fff}
+.export-body{padding:10px 12px;display:flex;gap:8px;flex-wrap:wrap}
+.exp-btn{flex:1;min-width:120px;display:flex;align-items:center;gap:8px;background:var(--bg);border:1.5px solid var(--border);border-radius:8px;padding:10px 11px;cursor:pointer;font-family:inherit;text-align:left}
+.exp-btn:active{border-color:var(--accent);background:var(--accent-lt)}
+.exp-ico{font-size:18px;flex-shrink:0}
+.exp-lbl{font-size:13px;font-weight:700;color:var(--text);display:block}
+.exp-sub{font-size:10px;color:var(--muted)}
+
+/* FORM */
+.fsec{padding:12px 14px 0}
+.fcard{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.fhead{background:var(--teal-lt);border-bottom:1px solid var(--border);padding:9px 14px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--teal)}
+.fbody{padding:12px 14px 14px;display:flex;flex-direction:column;gap:9px}
+.row{display:flex;gap:8px}
+.field{display:flex;flex-direction:column;gap:3px;flex:1}
+.field label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.field input,.field select,.field textarea{border:1.5px solid var(--border);border-radius:8px;padding:9px 11px;font-size:15px;font-family:inherit;color:var(--text);background:#FAFBFC;outline:none;width:100%;-webkit-appearance:none;appearance:none}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(0,102,204,.08)}
+.field input::placeholder,.field textarea::placeholder{color:#BEC8D0}
+.field textarea{resize:none;font-size:14px}
+.selw{position:relative}.selw select{padding-right:28px}
+.selw::after{content:'▾';position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:12px;pointer-events:none}
+
+/* TIMER */
+.timer-wrap{background:var(--teal-lt);border:1.5px solid var(--teal);border-radius:10px;padding:12px 13px}
+.timer-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--teal);margin-bottom:8px}
+.timer-presets{display:flex;gap:7px;margin-bottom:10px}
+.tpre{flex:1;background:var(--surface);border:1.5px solid var(--teal);border-radius:7px;font-size:13px;font-weight:700;color:var(--teal);padding:7px 4px;cursor:pointer;font-family:inherit;text-align:center}
+.tpre.active{background:var(--teal);color:#fff}
+.tpre:active{opacity:.8}
+.timer-row{display:flex;align-items:center;gap:10px}
+.tcount{font-size:38px;font-weight:700;color:var(--teal);min-width:64px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.tcount.urgent{color:var(--red)}
+.tcount.done{color:var(--green)}
+.tprog{flex:1;height:8px;background:rgba(0,0,0,.1);border-radius:4px;overflow:hidden}
+.tbar{height:100%;background:var(--teal);border-radius:4px;width:100%;transition:width .1s linear}
+.tbar.urgent{background:var(--red)}
+.tbtn{background:var(--teal);color:#fff;border:none;border-radius:7px;font-family:inherit;font-size:13px;font-weight:700;padding:8px 14px;cursor:pointer;white-space:nowrap;min-width:64px}
+.tbtn.stop{background:var(--red)}
+.tbtn:active{opacity:.85}
+
+/* RESULT */
+.result-box{background:var(--result-bg);border:1.5px solid var(--result);border-radius:10px;padding:11px 14px;display:flex;align-items:center;justify-content:space-between}
+.result-lbl{font-size:11px;font-weight:700;color:var(--result);text-transform:uppercase;letter-spacing:.06em}
+.result-unit{font-size:11px;color:var(--result);opacity:.7;margin-top:2px}
+.result-val{font-size:30px;font-weight:700;color:var(--result);font-variant-numeric:tabular-nums}
+
+/* DIVIDER */
+.divider{display:flex;align-items:center;gap:8px}
+.dline{flex:1;height:1px;background:var(--border)}
+.dlbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;white-space:nowrap;font-weight:600}
+
+.btn-add{background:var(--teal);color:#fff;border:none;border-radius:8px;font-family:inherit;font-size:15px;font-weight:700;padding:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn-add:active{opacity:.85}
+
+/* LIST */
+.lsec{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.slbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin-bottom:-2px}
+.empty{background:var(--surface);border:1.5px dashed var(--border);border-radius:12px;padding:36px 20px;text-align:center;color:var(--muted)}
+.eico{font-size:30px;margin-bottom:8px}
+.empty strong{display:block;font-size:14px;color:var(--text);margin-bottom:4px}
+.empty p{font-size:13px;line-height:1.5}
+
+/* RECORD CARD */
+.record{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;animation:sIn .18s ease}
+@keyframes sIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+.rec-top{padding:10px 12px 8px;display:flex;align-items:flex-start;gap:9px}
+.rec-idx{font-size:11px;color:var(--muted);min-width:22px;padding-top:2px;font-variant-numeric:tabular-nums}
+.rec-body{flex:1;min-width:0}
+.rec-app{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec-time{font-size:10px;color:var(--border-dk);white-space:nowrap;padding-top:2px}
+.btn-del{background:none;border:none;cursor:pointer;color:var(--border-dk);padding:2px;font-size:18px;line-height:1;border-radius:4px}
+.btn-del:active{color:var(--red);background:var(--red-bg)}
+.rec-metrics{background:#F5F8FB;border-top:1px solid var(--border);padding:7px 12px;display:flex;flex-wrap:wrap}
+.metric{flex:1;min-width:70px;padding:4px 6px;border-right:1px solid var(--border)}
+.metric:last-child{border-right:none}
+.mlbl{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.mval{font-size:13px;font-weight:700;color:var(--text);margin-top:1px;font-variant-numeric:tabular-nums}
+.mval.hi{color:var(--result)}
+.rec-notes{padding:6px 12px 9px;font-size:12px;color:var(--muted);font-style:italic;line-height:1.4;border-top:1px solid var(--border)}
+
+/* MODALS */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:200;padding-bottom:env(safe-area-inset-bottom);opacity:0;pointer-events:none;transition:opacity .2s}
+.overlay.show{opacity:1;pointer-events:auto}
+.sheet{background:var(--surface);border-radius:16px 16px 0 0;padding:22px 18px 20px;width:100%;max-width:480px;transform:translateY(100%);transition:transform .25s cubic-bezier(.34,1.56,.64,1);max-height:88vh;overflow-y:auto}
+.overlay.show .sheet{transform:translateY(0)}
+.sheet h3{font-size:17px;font-weight:700;margin-bottom:6px}
+.sheet-p{font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:14px}
+.steps{list-style:none;display:flex;flex-direction:column;gap:9px;margin-bottom:14px}
+.steps li{font-size:13px;color:var(--text);line-height:1.5;padding-left:26px;position:relative}
+.steps li::before{content:attr(data-n);position:absolute;left:0;top:1px;font-size:10px;font-weight:700;color:var(--accent);background:var(--accent-lt);width:18px;height:18px;border-radius:50%;text-align:center;line-height:18px}
+.code-block{background:#0F172A;border-radius:8px;padding:12px;margin:10px 0;overflow-x:auto}
+.code-block pre{font-family:'Courier New',monospace;font-size:10px;color:#BAE6FD;white-space:pre;line-height:1.7}
+.gs-input{border:1.5px solid var(--border);border-radius:8px;padding:10px 11px;font-size:13px;font-family:'Courier New',monospace;color:var(--text);background:#FAFBFC;outline:none;width:100%;-webkit-appearance:none;margin-top:6px}
+.gs-input:focus{border-color:var(--accent);background:#fff}
+.gs-input::placeholder{font-family:inherit;color:#BEC8D0}
+.gs-status{margin-top:8px;font-size:12px;font-weight:600;padding:7px 12px;border-radius:6px;display:none}
+.gs-ok{background:var(--green-bg);color:var(--green);display:block}
+.gs-err{background:var(--red-bg);color:#991B1B;display:block}
+.gs-spin{background:var(--accent-lt);color:var(--accent);display:block}
+.btn-pri{width:100%;padding:12px;background:var(--accent);border:none;border-radius:8px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;color:#fff;margin-top:10px}
+.btn-cancel{width:100%;padding:11px;background:var(--bg);border:1.5px solid var(--border);border-radius:8px;font-size:15px;font-weight:600;font-family:inherit;cursor:pointer;color:var(--text);margin-top:8px}
+.srow{display:flex;gap:10px;margin-top:12px}
+.btn-sec{flex:1;padding:12px;background:var(--bg);border:1.5px solid var(--border);border-radius:8px;font-size:15px;font-weight:600;font-family:inherit;cursor:pointer;color:var(--text)}
+.btn-dng{flex:1;padding:12px;background:var(--red);border:none;border-radius:8px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;color:#fff}
+
+.toast{position:fixed;bottom:calc(22px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%) translateY(80px);background:#0A2A2A;color:#fff;padding:10px 18px;border-radius:50px;font-size:13px;font-weight:600;white-space:nowrap;z-index:999;transition:transform .25s cubic-bezier(.34,1.56,.64,1);pointer-events:none}
+.toast.show{transform:translateX(-50%) translateY(0)}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-row">
+    <div>
+      <div class="hdr-title">Drawdown Logger</div>
+      <div class="hdr-sub" id="dateLabel"></div>
+    </div>
+    <button class="btn-rst" onclick="confirmClear()">Reset</button>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="dot" style="background:#4DD9D9"></div><div class="sval" id="statCount">0</div><div class="slbl">Tests</div></div>
+  <div class="stat"><div class="dot" style="background:#A78BFA"></div><div class="sval" id="statAvg">&#8212;</div><div class="slbl">Avg mL/min</div></div>
+  <div class="stat"><div class="dot" style="background:#F59E0B"></div><div class="sval" id="statTime">&#8212;</div><div class="slbl">Last Test</div></div>
+</div>
+
+<!-- EXPORT — always visible -->
+<div class="export-card">
+  <div class="export-head">
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 1v9M8 10l-3-3M8 10l3-3M2 12v1a1 1 0 001 1h10a1 1 0 001-1v-1" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>Export Results</span>
+  </div>
+  <div class="export-body">
+    <button class="exp-btn" onclick="exportCSV()">
+      <div class="exp-ico">&#128196;</div>
+      <div><span class="exp-lbl">Excel / CSV</span><span class="exp-sub">Opens in Excel &amp; Numbers</span></div>
+    </button>
+    <button class="exp-btn" onclick="exportEmail()">
+      <div class="exp-ico">&#9993;&#65039;</div>
+      <div><span class="exp-lbl">Email</span><span class="exp-sub">Send to yourself</span></div>
+    </button>
+    <button class="exp-btn" onclick="openGS()">
+      <div class="exp-ico">&#128202;</div>
+      <div><span class="exp-lbl">Google Sheets</span><span class="exp-sub">Live spreadsheet</span></div>
+    </button>
+  </div>
+</div>
+
+<!-- FORM -->
+<div class="fsec">
+  <div class="fcard">
+    <div class="fhead">New Drawdown Test</div>
+    <div class="fbody">
+
+      <div class="field">
+        <label>Application Name</label>
+        <input type="text" id="appName" placeholder="e.g. ASA Sizing, Starch, Defoamer" autocomplete="off" autocorrect="off" spellcheck="false">
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label>Pump SP</label>
+          <input type="number" id="pumpSP" placeholder="0.0" step="0.1" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label>Pump PV</label>
+          <input type="number" id="pumpPV" placeholder="0.0" step="0.1" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label>Pump ID</label>
+          <input type="text" id="pumpID" placeholder="e.g. P-101" autocomplete="off" autocorrect="off">
+        </div>
+      </div>
+
+      <div class="divider"><div class="dline"></div><div class="dlbl">Timer</div><div class="dline"></div></div>
+
+      <div class="timer-wrap">
+        <div class="timer-label">&#9201; Select duration &amp; start</div>
+        <div class="timer-presets">
+          <button class="tpre" id="pre15" onclick="setTimer(15)">15 sec</button>
+          <button class="tpre active" id="pre30" onclick="setTimer(30)">30 sec</button>
+          <button class="tpre" id="pre60" onclick="setTimer(60)">1 min</button>
+        </div>
+        <div class="timer-row">
+          <div class="tcount" id="tcount">0:30</div>
+          <div class="tprog"><div class="tbar" id="tbar"></div></div>
+          <button class="tbtn" id="tbtn" onclick="toggleTimer()">Start</button>
+        </div>
+      </div>
+
+      <div class="divider"><div class="dline"></div><div class="dlbl">Drawdown Measurement</div><div class="dline"></div></div>
+
+      <div class="row">
+        <div class="field">
+          <label>Start Vol (mL)</label>
+          <input type="number" id="volStart" placeholder="0.0" step="0.1" min="0" inputmode="decimal" oninput="calcRate()">
+        </div>
+        <div class="field">
+          <label>End Vol (mL)</label>
+          <input type="number" id="volEnd" placeholder="0.0" step="0.1" min="0" inputmode="decimal" oninput="calcRate()">
+        </div>
+        <div class="field">
+          <label>Duration (min)</label>
+          <input type="number" id="duration" placeholder="0.0" step="0.01" min="0" inputmode="decimal" oninput="calcRate()">
+        </div>
+      </div>
+
+      <div class="result-box">
+        <div>
+          <div class="result-lbl">Calculated Rate</div>
+          <div class="result-unit">mL / min</div>
+        </div>
+        <div class="result-val" id="resultVal">&#8212;</div>
+      </div>
+
+      <div class="field">
+        <label>Comments</label>
+        <textarea id="comments" placeholder="Observations, conditions, notes…" rows="2"></textarea>
+      </div>
+
+      <button class="btn-add" onclick="addRecord()">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M8 2v12M2 8h12" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
+        Save Test Record
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="lsec">
+  <div class="slbl">Test Records</div>
+  <div id="recordList"></div>
+</div>
+
+<!-- GOOGLE SHEETS MODAL -->
+<div class="overlay" id="gsOverlay">
+  <div class="sheet">
+    <h3>Google Sheets Setup</h3>
+    <p class="sheet-p">One-time setup. After that, one tap sends all test data to your live spreadsheet.</p>
+    <ul class="steps">
+      <li data-n="1">Open <strong>script.google.com</strong> on desktop and create a <strong>New Project</strong>.</li>
+      <li data-n="2">Paste the code below and click <strong>Save</strong>.</li>
+      <li data-n="3">Click <strong>Deploy &rarr; New Deployment &rarr; Web app</strong>. Set <em>Execute as: Me</em>, <em>Access: Anyone</em>. Click <strong>Deploy</strong> and authorize.</li>
+      <li data-n="4">Copy the <strong>Web App URL</strong> and paste it below.</li>
+    </ul>
+    <div class="code-block"><pre>function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName('Drawdowns')
+    || ss.insertSheet('Drawdowns');
+  var d = JSON.parse(e.postData.contents);
+  if (sh.getLastRow() === 0)
+    sh.appendRow(['#','Application','SP','PV',
+      'Pump ID','Start mL','End mL',
+      'Duration min','mL/min','Comments',
+      'Time','Date']);
+  d.rows.forEach(function(r,i){
+    sh.appendRow([i+1,r.app,r.sp,r.pv,r.pid,
+      r.volStart,r.volEnd,r.duration,r.rate,
+      r.comments,r.time,r.date]);
+  });
+  return ContentService
+    .createTextOutput(JSON.stringify({status:'ok'}))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre></div>
+    <label style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)">Web App URL</label>
+    <input class="gs-input" type="url" id="gsUrl" placeholder="https://script.google.com/macros/s/..." autocorrect="off" autocapitalize="off">
+    <div class="gs-status" id="gsStatus"></div>
+    <button class="btn-pri" onclick="sendToGS()">Save &amp; Send to Sheets</button>
+    <button class="btn-cancel" onclick="closeGS()">Close</button>
+  </div>
+</div>
+
+<!-- CLEAR MODAL -->
+<div class="overlay" id="clearOverlay">
+  <div class="sheet">
+    <h3>Reset All Records?</h3>
+    <p class="sheet-p">Deletes all <span id="clearCount">0</span> test records. Cannot be undone.</p>
+    <div class="srow">
+      <button class="btn-sec" onclick="closeClear()">Cancel</button>
+      <button class="btn-dng" onclick="doReset()">Reset All</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var STORE = 'dd_log_v1';
+var GSKEY = 'dd_gs_v1';
+var records = [];
+var toastT  = null;
+
+/* TIMER STATE */
+var timerTotal   = 30;
+var timerRunning = false;
+var timerItv     = null;
+var timerEnd     = 0;
+
+function init() {
+  try { records = JSON.parse(localStorage.getItem(STORE)) || []; } catch(e) { records = []; }
+  var saved = localStorage.getItem(GSKEY);
+  if (saved) document.getElementById('gsUrl').value = saved;
+  var d = new Date();
+  document.getElementById('dateLabel').textContent =
+    d.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'}).toUpperCase();
+  renderTimer(30, 30);
+  render();
+}
+
+function save() { localStorage.setItem(STORE, JSON.stringify(records)); }
+
+/* ── TIMER ── */
+function setTimer(secs) {
+  stopTimer();
+  timerTotal = secs;
+  timerEnd   = 0;
+  var ids = ['pre15','pre30','pre60'];
+  var map = {15:0, 30:1, 60:2};
+  for (var i = 0; i < ids.length; i++) document.getElementById(ids[i]).classList.remove('active');
+  if (map[secs] !== undefined) document.getElementById(ids[map[secs]]).classList.add('active');
+  document.getElementById('tbtn').textContent = 'Start';
+  document.getElementById('tbtn').classList.remove('stop');
+  renderTimer(secs, secs);
+}
+
+function toggleTimer() {
+  if (timerRunning) { stopTimer(); return; }
+  timerRunning = true;
+  timerEnd     = Date.now() + timerTotal * 1000;
+  document.getElementById('tbtn').textContent = 'Stop';
+  document.getElementById('tbtn').classList.add('stop');
+  timerItv = setInterval(tickTimer, 100);
+}
+
+function tickTimer() {
+  var rem = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
+  renderTimer(rem, timerTotal);
+  if (rem <= 0) { clearInterval(timerItv); timerRunning = false; onTimerDone(); }
+}
+
+function stopTimer() {
+  clearInterval(timerItv);
+  timerRunning = false;
+  var rem = timerEnd > 0 ? Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000)) : timerTotal;
+  document.getElementById('tbtn').textContent = rem <= 0 ? 'Reset' : 'Start';
+  document.getElementById('tbtn').classList.remove('stop');
+  renderTimer(rem, timerTotal);
+}
+
+function onTimerDone() {
+  document.getElementById('tbtn').textContent = 'Reset';
+  var mins = timerTotal / 60;
+  document.getElementById('duration').value = parseFloat(mins.toFixed(6));
+  calcRate();
+  showToast('Done! Duration filled in.');
+}
+
+function renderTimer(rem, total) {
+  var el  = document.getElementById('tcount');
+  var bar = document.getElementById('tbar');
+  if (!el || !bar) return;
+  var m = Math.floor(rem / 60);
+  var s = rem % 60;
+  el.textContent = m + ':' + (s < 10 ? '0' : '') + s;
+  var pct = total > 0 ? (rem / total) * 100 : 100;
+  bar.style.width = pct + '%';
+  el.className  = 'tcount';
+  bar.className = 'tbar';
+  if (rem <= 0)       el.classList.add('done');
+  else if (rem <= 5)  { el.classList.add('urgent'); bar.classList.add('urgent'); }
+}
+
+/* ── CALC ── */
+function calcRate() {
+  var s  = parseFloat(document.getElementById('volStart').value);
+  var e  = parseFloat(document.getElementById('volEnd').value);
+  var d  = parseFloat(document.getElementById('duration').value);
+  var el = document.getElementById('resultVal');
+  if (!isNaN(s) && !isNaN(e) && !isNaN(d) && d > 0 && s >= e) {
+    el.textContent = ((s - e) / d).toFixed(2);
+  } else {
+    el.textContent = '\u2014';
+  }
+}
+
+/* ── ADD ── */
+function addRecord() {
+  var app = document.getElementById('appName').value.trim();
+  if (!app) { shake('appName'); return; }
+  var sp  = document.getElementById('pumpSP').value.trim();
+  var pv  = document.getElementById('pumpPV').value.trim();
+  var pid = document.getElementById('pumpID').value.trim();
+  var vs  = parseFloat(document.getElementById('volStart').value);
+  var ve  = parseFloat(document.getElementById('volEnd').value);
+  var dur = parseFloat(document.getElementById('duration').value);
+  var cmt = document.getElementById('comments').value.trim();
+  var rate = null;
+  if (!isNaN(vs) && !isNaN(ve) && !isNaN(dur) && dur > 0 && vs >= ve) {
+    rate = parseFloat(((vs - ve) / dur).toFixed(2));
+  }
+  var now = new Date();
+  records.unshift({
+    id:dur_id(),app:app,sp:sp||'—',pv:pv||'—',pid:pid||'—',
+    volStart:isNaN(vs)?null:vs, volEnd:isNaN(ve)?null:ve,
+    duration:isNaN(dur)?null:dur, rate:rate, comments:cmt,
+    time:now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),
+    date:now.toLocaleDateString(), ts:now.toISOString()
+  });
+  save(); render();
+  var ids = ['appName','pumpSP','pumpPV','pumpID','volStart','volEnd','duration','comments'];
+  for (var i = 0; i < ids.length; i++) document.getElementById(ids[i]).value = '';
+  document.getElementById('resultVal').textContent = '\u2014';
+  document.getElementById('appName').focus();
+  showToast('Saved: ' + app);
+}
+
+function dur_id() { return Date.now() + Math.floor(Math.random()*1000); }
+
+function deleteRecord(id) {
+  records = records.filter(function(r){ return r.id !== id; });
+  save(); render(); showToast('Record deleted');
+}
+
+/* ── RENDER ── */
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function render() {
+  var count = records.length;
+  document.getElementById('statCount').textContent = count;
+  document.getElementById('statTime').textContent  = count ? records[0].time : '\u2014';
+  var rates = [];
+  for (var i = 0; i < records.length; i++) { if (records[i].rate !== null) rates.push(records[i].rate); }
+  if (rates.length) {
+    var sum = 0; for (var j=0;j<rates.length;j++) sum+=rates[j];
+    document.getElementById('statAvg').textContent = (sum/rates.length).toFixed(2);
+  } else {
+    document.getElementById('statAvg').textContent = '\u2014';
+  }
+  var list = document.getElementById('recordList');
+  if (!count) {
+    list.innerHTML = '<div class="empty"><div class="eico">&#9878;&#65039;</div><strong>No tests recorded yet</strong><p>Fill the form above and tap Save Test Record.</p></div>';
+    return;
+  }
+  var h = '';
+  for (var k = 0; k < records.length; k++) {
+    var r = records[k];
+    var num = String(records.length - k); while(num.length<2) num='0'+num;
+    var rdisp = r.rate !== null ? r.rate + ' mL/min' : '—';
+    var notes = r.comments ? '<div class="rec-notes">' + esc(r.comments) + '</div>' : '';
+    h += '<div class="record">' +
+      '<div class="rec-top">' +
+        '<div class="rec-idx">' + num + '</div>' +
+        '<div class="rec-body"><div class="rec-app">' + esc(r.app) + '</div></div>' +
+        '<div class="rec-time">' + esc(r.time) + '</div>' +
+        '<button class="btn-del" onclick="deleteRecord(' + r.id + ')">&#x2715;</button>' +
+      '</div>' +
+      '<div class="rec-metrics">' +
+        '<div class="metric"><div class="mlbl">SP</div><div class="mval">' + esc(r.sp) + '</div></div>' +
+        '<div class="metric"><div class="mlbl">PV</div><div class="mval">' + esc(r.pv) + '</div></div>' +
+        '<div class="metric"><div class="mlbl">Pump ID</div><div class="mval">' + esc(r.pid) + '</div></div>' +
+        '<div class="metric"><div class="mlbl">mL/min</div><div class="mval hi">' + esc(rdisp) + '</div></div>' +
+      '</div>' +
+      notes +
+    '</div>';
+  }
+  list.innerHTML = h;
+}
+
+/* ── CSV EXPORT (no external library needed) ── */
+function buildCSV() {
+  var rows = [['#','Application','Pump SP','Pump PV','Pump ID','Start Vol (mL)','End Vol (mL)','Duration (min)','Rate (mL/min)','Comments','Time','Date']];
+  var rev = records.slice().reverse();
+  for (var i = 0; i < rev.length; i++) {
+    var r = rev[i];
+    rows.push([
+      i+1,
+      '"' + r.app.replace(/"/g,'""') + '"',
+      r.sp, r.pv, r.pid,
+      r.volStart !== null ? r.volStart : '',
+      r.volEnd   !== null ? r.volEnd   : '',
+      r.duration !== null ? r.duration : '',
+      r.rate     !== null ? r.rate     : '',
+      '"' + (r.comments||'').replace(/"/g,'""') + '"',
+      r.time, r.date
+    ]);
+  }
+  return rows.map(function(r){ return r.join(','); }).join('\n');
+}
+
+function exportCSV() {
+  if (!records.length) { showToast('No records to export'); return; }
+  var csv  = buildCSV();
+  var date = new Date().toISOString().slice(0,10);
+  /* data URI — Excel opens .csv files natively */
+  var uri = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  var a   = document.createElement('a');
+  a.href     = uri;
+  a.download = 'drawdowns-' + date + '.csv';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ document.body.removeChild(a); }, 1000);
+  showToast('Downloading CSV…');
+}
+
+/* ── EMAIL ── */
+function exportEmail() {
+  if (!records.length) { showToast('No records to export'); return; }
+  var d    = new Date().toLocaleDateString();
+  var body = 'Drawdown Results — ' + d + '\n' + '='.repeat(40) + '\n';
+  var rev  = records.slice().reverse();
+  for (var i = 0; i < rev.length; i++) {
+    var r = rev[i];
+    body += '\n' + (i+1) + '. ' + r.app + '\n';
+    body += '   SP: ' + r.sp + '  PV: ' + r.pv + '  Pump ID: ' + r.pid + '\n';
+    if (r.rate !== null) body += '   Rate: ' + r.rate + ' mL/min  (' + r.volStart + ' \u2192 ' + r.volEnd + ' mL / ' + r.duration + ' min)\n';
+    if (r.comments) body += '   Notes: ' + r.comments + '\n';
+    body += '   Time: ' + r.time + '\n';
+  }
+  body += '\nTotal tests: ' + records.length;
+  window.location.href = 'mailto:?subject=' + encodeURIComponent('Drawdown Results \u2014 ' + d) + '&body=' + encodeURIComponent(body);
+  showToast('Opening Mail\u2026');
+}
+
+/* ── GOOGLE SHEETS ── */
+function openGS()  { document.getElementById('gsOverlay').classList.add('show'); }
+function closeGS() { document.getElementById('gsOverlay').classList.remove('show'); }
+
+function sendToGS() {
+  var url = document.getElementById('gsUrl').value.trim();
+  if (!url || url.indexOf('script.google.com') === -1) { setGSS('err','Please enter a valid Apps Script URL'); return; }
+  if (!records.length) { setGSS('err','No records to send'); return; }
+  localStorage.setItem(GSKEY, url);
+  setGSS('spin','Sending\u2026');
+  var payload = { rows: records.slice().reverse().map(function(r){
+    return {app:r.app,sp:r.sp,pv:r.pv,pid:r.pid,
+      volStart:r.volStart,volEnd:r.volEnd,duration:r.duration,
+      rate:r.rate,comments:r.comments,time:r.time,date:r.date};
+  })};
+  fetch(url, {method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(payload)})
+    .then(function(r){ return r.json(); })
+    .then(function(d){ d.status==='ok' ? setGSS('ok','\u2713 Sent '+records.length+' records!') : setGSS('err','Unexpected response'); })
+    .catch(function(){ setGSS('err','Failed \u2014 check URL and try again'); });
+}
+function setGSS(t,m){ var el=document.getElementById('gsStatus'); el.className='gs-status gs-'+t; el.innerHTML=m; }
+
+/* ── CLEAR ── */
+function confirmClear() {
+  if (!records.length) { showToast('Nothing to reset'); return; }
+  document.getElementById('clearCount').textContent = records.length;
+  document.getElementById('clearOverlay').classList.add('show');
+}
+function closeClear() { document.getElementById('clearOverlay').classList.remove('show'); }
+function doReset()    { records=[]; save(); render(); closeClear(); showToast('All records cleared'); }
+
+/* ── TOAST ── */
+function showToast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(function(){ t.classList.remove('show'); }, 2600);
+}
+
+/* ── SHAKE ── */
+function shake(id) {
+  var el = document.getElementById(id);
+  el.style.borderColor = '#DC2626'; el.style.animation = 'shake .35s ease';
+  setTimeout(function(){ el.style.animation=''; el.style.borderColor=''; el.focus(); }, 380);
+}
+
+document.getElementById('appName').addEventListener('keydown', function(e){ if(e.key==='Enter') document.getElementById('pumpSP').focus(); });
+document.getElementById('gsOverlay').addEventListener('click',   function(e){ if(e.target===this) closeGS(); });
+document.getElementById('clearOverlay').addEventListener('click',function(e){ if(e.target===this) closeClear(); });
+
+init();
+</script>
+</body>
+</html>
